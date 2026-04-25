@@ -286,62 +286,6 @@ def test_is_symmetric():
     assert not m.is_symmetric()
 
 
-def test_is_orthogonal():
-    theta = pi/3
-    A = Matrix([[cos(theta), -sin(theta)], [sin(theta), cos(theta)]])
-    assert A.is_orthogonal()
-    B = Matrix([[1, 0], [0, 2]])
-    assert not B.is_orthogonal()
-    C = Matrix([[cos(x), -sin(x)], [sin(x), cos(x)]])
-    assert C.is_orthogonal()
-    D = Matrix([[1, 0, 0], [0, 1, 0]])
-    assert not D.is_orthogonal()
-    E = Matrix([[Float(1.0), Float(0.0)], [Float(0.0), Float(1.0)]])
-    assert E.is_orthogonal(tolerance=1e-10)
-    F = Matrix([[Float(1.0000000001), Float(0.0)], [Float(0.0), Float(1.0)]])
-    assert F.is_orthogonal(tolerance=1e-8)
-    assert not F.is_orthogonal(tolerance=1e-12)
-    G = Matrix([[x, 0], [0, 1]])
-    assert G.is_orthogonal() is None
-    H = Matrix([[1, 0, 0], [0, 1, 0], [0, 0, 0]])
-    assert not H.is_orthogonal()
-    I = Matrix([])
-    assert I.is_orthogonal()
-    J = Matrix([[1, 0], [0, -1]])
-    assert J.is_orthogonal()
-
-
-def test_is_unitary():
-    A = Matrix([[1, 0], [0, I]])
-    assert A.is_unitary()
-    theta = pi/4
-    B = Matrix([[cos(theta), -sin(theta)], [sin(theta), cos(theta)]])
-    assert B.is_unitary()
-    C = Matrix([[1, 0], [0, 2*I]])
-    assert not C.is_unitary()
-    D = Matrix([[1, 0, 0], [0, 1, 0]])
-    assert not D.is_unitary()
-    E = Matrix([[Float(1.0), Float(0.0)], [Float(0.0), Float(1.0)]])
-    assert E.is_unitary(tolerance=1e-10)
-    F = Matrix([[Float(1.0000000001), Float(0.0)], [Float(0.0), Float(1.0)]])
-    assert F.is_unitary(tolerance=1e-8)
-    assert not F.is_unitary(tolerance=1e-12)
-    x_real = Symbol('x_real', real=True)
-    phase = exp(I*x_real)
-    G = Matrix([[phase, 0], [0, 1]])
-    assert G.is_unitary()
-    H = Matrix([[x, 0], [0, 1]])
-    assert H.is_unitary() is None
-    I_mat = Matrix([[1, 0, 0], [0, 1, 0], [0, 0, 0]])
-    assert not I_mat.is_unitary()
-    J = Matrix([])
-    assert J.is_unitary()
-    K = Matrix([[exp(I*pi/4), 0], [0, exp(I*pi/3)]])
-    assert K.is_unitary()
-    L = Matrix([[1+I, 0], [0, 1]])
-    assert not L.is_unitary()
-
-
 def test_is_hessenberg():
     A = Matrix([[3, 4, 1], [2, 4, 5], [0, 1, 2]])
     assert A.is_upper_hessenberg

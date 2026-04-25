@@ -19,7 +19,7 @@ from sympy.core import SympifyError, Add
 from sympy.core.basic import Atom
 from sympy.core.decorators import call_highest_priority
 from sympy.core.logic import fuzzy_and, FuzzyBool
-from sympy.core.numbers import Integer, Float
+from sympy.core.numbers import Integer
 from sympy.core.mod import Mod
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
@@ -1385,64 +1385,6 @@ class MatrixProperties(MatrixRequired):
         mat = self._new(self.rows, self.cols, lambda i, j: simpfunc(self[i, j] - self[j, i]))
         return mat.is_zero_matrix
 
-    def _eval_is_orthogonal(self, simpfunc, tolerance):
-        if tolerance is not None:
-            left_product = self.T * self
-            right_product = self * self.T
-            for product in [left_product, right_product]:
-                for i in range(self.rows):
-                    for j in range(self.cols):
-                        expected = 1 if i == j else 0
-                        val = product[i, j]
-                        if isinstance(val, Float):
-                            if not val.epsilon_eq(expected, tolerance):
-                                return False
-                        else:
-                            diff = simpfunc(val - expected)
-                            if diff.is_zero is False:
-                                return False
-                            if diff.is_zero is None:
-                                return None
-            return True
-        else:
-            left_product = self.T * self
-            right_product = self * self.T
-            identity = self.eye(self.rows)
-            left_diff = left_product - identity
-            right_diff = right_product - identity
-            left_result = all(simpfunc(v).is_zero for v in left_diff)
-            right_result = all(simpfunc(v).is_zero for v in right_diff)
-            return left_result and right_result
-
-    def _eval_is_unitary(self, simpfunc, tolerance):
-        if tolerance is not None:
-            left_product = self.H * self
-            right_product = self * self.H
-            for product in [left_product, right_product]:
-                for i in range(self.rows):
-                    for j in range(self.cols):
-                        expected = 1 if i == j else 0
-                        val = product[i, j]
-                        if isinstance(val, Float):
-                            if not val.epsilon_eq(expected, tolerance):
-                                return False
-                        else:
-                            diff = simpfunc(val - expected)
-                            if diff.is_zero is False:
-                                return False
-                            if diff.is_zero is None:
-                                return None
-            return True
-        else:
-            left_product = self.H * self
-            right_product = self * self.H
-            identity = self.eye(self.rows)
-            left_diff = left_product - identity
-            right_diff = right_product - identity
-            left_result = all(simpfunc(v).is_zero for v in left_diff)
-            right_result = all(simpfunc(v).is_zero for v in right_diff)
-            return left_result and right_result
-
     def _eval_is_zero_matrix(self):
         if any(i.is_zero == False for i in self):
             return False
@@ -1960,110 +1902,6 @@ class MatrixProperties(MatrixRequired):
             return False
 
         return self._eval_is_symmetric(simpfunc)
-
-    def is_orthogonal(self, simplify=True, tolerance=None):
-        """Check if the matrix is an orthogonal matrix.
-
-        An orthogonal matrix is a square matrix whose transpose is equal
-        to its inverse, i.e., A.T * A = I where I is the identity matrix.
-
-        By default, simplifications occur before testing orthogonality.
-        They can be skipped using 'simplify=False'; while speeding things
-        a bit, this may however induce false negatives.
-
-        For matrices containing Float values, use 'tolerance' to specify
-        an acceptable error margin for approximate comparisons.
-
-        Examples
-        ========
-
-        >>> from sympy import Matrix, cos, sin, pi
-        >>> from sympy.abc import x
-        >>> theta = pi/4
-        >>> A = Matrix([[cos(theta), -sin(theta)], [sin(theta), cos(theta)]])
-        >>> A.is_orthogonal()
-        True
-
-        >>> B = Matrix([[1, 0], [0, 2]])
-        >>> B.is_orthogonal()
-        False
-
-        >>> C = Matrix([[cos(x), -sin(x)], [sin(x), cos(x)]])
-        >>> C.is_orthogonal()
-        True
-
-        >>> from sympy import Float
-        >>> D = Matrix([[Float(1.0), Float(0.0)], [Float(0.0), Float(1.0)]])
-        >>> D.is_orthogonal(tolerance=1e-10)
-        True
-
-        See Also
-        ========
-
-        is_unitary
-        is_symmetric
-        """
-        simpfunc = simplify
-        if not isfunction(simplify):
-            simpfunc = _simplify if simplify else lambda x: x
-
-        if not self.is_square:
-            return False
-
-        return self._eval_is_orthogonal(simpfunc, tolerance)
-
-    def is_unitary(self, simplify=True, tolerance=None):
-        """Check if the matrix is a unitary matrix.
-
-        A unitary matrix is a square matrix whose conjugate transpose
-        is equal to its inverse, i.e., A.H * A = I where I is the
-        identity matrix and A.H denotes the conjugate transpose.
-
-        By default, simplifications occur before testing unitarity.
-        They can be skipped using 'simplify=False'; while speeding things
-        a bit, this may however induce false negatives.
-
-        For matrices containing Float values, use 'tolerance' to specify
-        an acceptable error margin for approximate comparisons.
-
-        Examples
-        ========
-
-        >>> from sympy import Matrix, I
-        >>> from sympy.abc import x
-        >>> A = Matrix([[1, 0], [0, I]])
-        >>> A.is_unitary()
-        True
-
-        >>> from sympy import cos, sin, pi
-        >>> theta = pi/4
-        >>> B = Matrix([[cos(theta), -sin(theta)], [sin(theta), cos(theta)]])
-        >>> B.is_unitary()
-        True
-
-        >>> C = Matrix([[1, 0], [0, 2*I]])
-        >>> C.is_unitary()
-        False
-
-        >>> from sympy import Float
-        >>> D = Matrix([[Float(1.0), Float(0.0)], [Float(0.0), Float(1.0)]])
-        >>> D.is_unitary(tolerance=1e-10)
-        True
-
-        See Also
-        ========
-
-        is_orthogonal
-        is_hermitian
-        """
-        simpfunc = simplify
-        if not isfunction(simplify):
-            simpfunc = _simplify if simplify else lambda x: x
-
-        if not self.is_square:
-            return False
-
-        return self._eval_is_unitary(simpfunc, tolerance)
 
     @property
     def is_upper_hessenberg(self):
