@@ -2,7 +2,8 @@ from __future__ import annotations
 import random
 import pytest
 from sympy.core.numbers import I
-from sympy.core.numbers import Rational
+from sympy.core.numbers import Rational, Float
+from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.polys.polytools import Poly
@@ -288,3 +289,70 @@ def test_charpoly():
 
     n = Matrix(3, 3, [x, 0, 0, a, y, 0, b, c, z])
     assert n.charpoly() == Poly(t**3 - (x+y+z)*t**2 + t*(x*y+y*z+x*z) - x*y*z, t)
+
+
+from sympy.matrices.determinant import (
+    _find_reasonable_pivot, _find_reasonable_pivot_naive
+)
+from sympy.matrices.utilities import _iszero, _simplify
+
+
+def test_find_reasonable_pivot_numerical_partial_pivoting():
+    f1, f9 = Float('0.1'), Float('0.9')
+    col = [f1, f9]
+    
+    pivot_idx_full, pivot_val_full, assumed_full, simp_full = \
+        _find_reasonable_pivot(col, _iszero, _simplify)
+    pivot_idx_naive, pivot_val_naive, assumed_naive, simp_naive = \
+        _find_reasonable_pivot_naive(col, _iszero, _simplify)
+    
+    assert pivot_idx_full == 1
+    assert pivot_val_full == f9
+    assert assumed_full is False
+    
+    assert pivot_idx_naive == 0
+    assert pivot_val_naive == f1
+    assert assumed_naive is False
+
+
+def test_find_reasonable_pivot_all_zeros():
+    col = [S.Zero, S.Zero]
+    
+    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
+        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
+        assert pivot_idx is None
+        assert pivot_val is None
+        assert assumed is False
+
+
+def test_find_reasonable_pivot_guaranteed_nonzero():
+    x = Symbol('x')
+    col = [x, S.One]
+    
+    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
+        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
+        assert pivot_idx == 1
+        assert pivot_val == 1
+        assert assumed is False
+
+
+def test_find_reasonable_pivot_all_indeterminate():
+    x, y = symbols('x y')
+    col = [x, y]
+    
+    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
+        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
+        assert pivot_idx == 0
+        assert pivot_val == x
+        assert assumed is True
+
+
+def test_find_reasonable_pivot_simplifies_to_zero():
+    x = Symbol('x')
+    col = [x - x, S.One]
+    
+    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
+        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
+        assert pivot_idx == 1
+        assert pivot_val == 1
+        assert assumed is False

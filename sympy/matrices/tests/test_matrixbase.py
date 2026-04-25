@@ -2161,6 +2161,58 @@ def test_inv_iszerofunc():
             A.inv(method="ADJ")
 
 
+def test_inv_ge_lu_regression():
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    
+    M = Matrix([[2, 3, 5],
+                [3, 6, 2],
+                [8, 3, 6]])
+    
+    inv_ge = M.inv(method='GE')
+    inv_lu = M.inv(method='LU')
+    inv_adj = M.inv(method='ADJ')
+    
+    assert simplify(inv_ge - inv_adj) == zeros(3)
+    assert simplify(inv_lu - inv_adj) == zeros(3)
+    assert simplify(M * inv_ge - eye(3)) == zeros(3)
+    assert simplify(M * inv_lu - eye(3)) == zeros(3)
+
+
+def test_inv_ge_lu_symbolic():
+    x, y, z = symbols('x y z')
+    
+    M = Matrix([[x, 1], [1, y]])
+    
+    for method in ['GE', 'LU']:
+        inv_m = M.inv(method=method)
+        assert simplify(M * inv_m - eye(2)) == zeros(2)
+
+
+def test_inv_ge_singular_matrix_raises():
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    
+    M = Matrix([[1, 2, 3],
+                [4, 5, 6],
+                [7, 8, 9]])
+    
+    for method in ['GE', 'LU']:
+        raises(NonInvertibleMatrixError, lambda: M.inv(method=method))
+
+
+def test_inv_lu_iszerofunc():
+    A = eye(4)
+    A.col_swap(0, 1)
+    assert A.inv(method='LU', iszerofunc=lambda x: x == 0) == \
+        A.inv(method="ADJ")
+
+
+def test_inv_ge_iszerofunc():
+    A = eye(4)
+    A.col_swap(0, 1)
+    assert A.inv(method='GE', iszerofunc=lambda x: x == 0) == \
+        A.inv(method="ADJ")
+
+
 def test_jacobian_metrics():
     rho, phi = symbols("rho,phi")
     X = Matrix([rho*cos(phi), rho*sin(phi)])

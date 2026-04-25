@@ -384,3 +384,56 @@ def test_issue_15872():
     assert B.rank() == 3
     assert (B**2).rank() == 2
     assert (B**3).rank() == 2
+
+
+def test_rref_pivot_selection_regression():
+    nu, lamb = symbols('nu, lambda')
+    A = Matrix([[-3*nu,         1,                  0,  0],
+                [ 3*nu, -2*nu - 1,                  2,  0],
+                [    0,      2*nu, (-1*nu) - lamb - 2,  3],
+                [    0,         0,          nu + lamb, -3]])
+    
+    expected_reduced = Matrix([[1, 0, 0, 1/(nu**2*(-lamb - nu))],
+                               [0, 1, 0,    3/(nu*(-lamb - nu))],
+                               [0, 0, 1,         3/(-lamb - nu)],
+                               [0, 0, 0,                      0]])
+    expected_pivots = (0, 1, 2)
+    
+    reduced, pivots = A.rref()
+    
+    assert simplify(expected_reduced - reduced) == zeros(*A.shape)
+    assert pivots == expected_pivots
+
+
+def test_rref_singular_matrix():
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    
+    M = Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+    reduced, pivots = M.rref()
+    assert M.rank() == 2
+    assert len(pivots) == 2
+    expected = Matrix([
+        [1, 0, -1],
+        [0, 1,  2],
+        [0, 0,  0]])
+    assert reduced == expected
+
+
+def test_rref_with_symbolic_pivots():
+    x, y = symbols('x y')
+    
+    M = Matrix([[x, 1], [1, y]])
+    reduced, pivots = M.rref()
+    
+    assert len(pivots) == 2
+    assert M.rank() == 2
+
+
+def test_rref_fallback_for_indeterminate():
+    x = Symbol('x')
+    
+    M = Matrix([[x, 1], [1, x]])
+    reduced, pivots = M.rref()
+    
+    assert len(pivots) == 2
+    assert M.rank() == 2
