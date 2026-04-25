@@ -3060,6 +3060,47 @@ def test_is_zero():
     assert Matrix([[a, 0], [0, 0]]).is_zero_matrix == False
 
 
+def test_is_zero_matrix_tolerance():
+    m_small = Matrix([[Float('1e-15'), 0], [0, Float('-1e-16')]])
+    assert m_small.is_zero_matrix == False
+    assert m_small.is_zero_matrix_with_tolerance(1e-10) == True
+    assert m_small.is_zero_matrix_with_tolerance(1e-16) == False
+
+    m_zero = zeros(2, 2)
+    assert m_zero.is_zero_matrix == True
+    assert m_zero.is_zero_matrix_with_tolerance(1e-10) == True
+
+    m_nonzero = Matrix([[1, 0], [0, 0]])
+    assert m_nonzero.is_zero_matrix == False
+    assert m_nonzero.is_zero_matrix_with_tolerance(1e-10) == False
+
+    m_symbolic = Matrix([[x, 0], [0, 0]])
+    assert m_symbolic.is_zero_matrix is None
+    assert m_symbolic.is_zero_matrix_with_tolerance(1e-10) is None
+
+    m_mixed = Matrix([[x, Float('1e-15')], [0, 0]])
+    assert m_mixed.is_zero_matrix == False
+    assert m_mixed.is_zero_matrix_with_tolerance(1e-10) is None
+
+    m_empty = Matrix([])
+    assert m_empty.is_zero_matrix == True
+    assert m_empty.is_zero_matrix_with_tolerance(1e-10) == True
+
+    for cls in (SparseMatrix, ImmutableMatrix, ImmutableSparseMatrix):
+        m_small_cls = cls([[Float('1e-15'), 0], [0, Float('-1e-16')]])
+        assert m_small_cls.is_zero_matrix == False
+        assert m_small_cls.is_zero_matrix_with_tolerance(1e-10) == True
+
+    assert not m_small.is_zero_matrix
+    assert m_small.is_zero_matrix_with_tolerance(1e-10)
+    assert bool(m_small.is_zero_matrix) == False
+    assert bool(m_small.is_zero_matrix_with_tolerance(1e-10)) == True
+    assert m_small.is_zero_matrix == False
+    assert m_small.is_zero_matrix_with_tolerance(1e-10) == True
+    assert m_small.is_zero_matrix != True
+    assert m_small.is_zero_matrix_with_tolerance(1e-10) != False
+
+
 def test_rotation_matrices():
     # This tests the rotation matrices by rotating about an axis and back.
     theta = pi/3

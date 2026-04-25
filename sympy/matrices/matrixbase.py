@@ -2166,8 +2166,71 @@ class MatrixBase(Printable):
         >>> d.is_zero_matrix
         True
         >>> e.is_zero_matrix
+
+        See Also
+        ========
+
+        is_zero_matrix_with_tolerance
         """
         return self._eval_is_zero_matrix()
+
+    def is_zero_matrix_with_tolerance(self, tolerance) -> bool | None:
+        """Checks if a matrix is a zero matrix within a numerical tolerance.
+
+        This method allows for numerical tolerance-based zero matrix checking,
+        which is useful when dealing with floating-point matrices where
+        elements may be very close to zero but not exactly zero due to
+        numerical errors.
+
+        Parameters
+        ==========
+
+        tolerance : float
+            Elements with absolute value less than or equal to this tolerance
+            are considered zero.
+
+        Returns
+        =======
+
+        bool or None
+            ``True`` if all elements are zero within the specified tolerance,
+            ``False`` if any element is non-zero (exceeds tolerance),
+            ``None`` if indeterminate (contains non-numeric symbols).
+
+        Examples
+        ========
+
+        >>> from sympy import Matrix, Float, zeros, eye
+        >>> from sympy.abc import x
+
+        >>> m = Matrix([[Float('1e-15'), 0], [0, Float('-1e-16')]])
+        >>> m.is_zero_matrix
+        False
+        >>> m.is_zero_matrix_with_tolerance(1e-10)
+        True
+        >>> m.is_zero_matrix_with_tolerance(1e-16)
+        False
+
+        >>> zeros(2, 2).is_zero_matrix_with_tolerance(1e-10)
+        True
+
+        >>> eye(2).is_zero_matrix_with_tolerance(1e-10)
+        False
+
+        >>> m_mixed = Matrix([[x, Float('1e-15')], [0, 0]])
+        >>> m_mixed.is_zero_matrix_with_tolerance(1e-10)
+
+        See Also
+        ========
+
+        is_zero_matrix
+        """
+        for v in self:
+            if not v.is_number:
+                return None
+            if abs(v) > tolerance:
+                return False
+        return True
 
     def values(self) -> list[Expr]:
         """Return non-zero values of self.
