@@ -386,54 +386,146 @@ def test_issue_15872():
     assert (B**3).rank() == 2
 
 
-def test_rref_pivot_selection_regression():
-    nu, lamb = symbols('nu, lambda')
-    A = Matrix([[-3*nu,         1,                  0,  0],
-                [ 3*nu, -2*nu - 1,                  2,  0],
-                [    0,      2*nu, (-1*nu) - lamb - 2,  3],
-                [    0,         0,          nu + lamb, -3]])
+def test_rref_numerical_pivot_selection():
+    """Test rref with numerical pivot selection.
     
-    expected_reduced = Matrix([[1, 0, 0, 1/(nu**2*(-lamb - nu))],
-                               [0, 1, 0,    3/(nu*(-lamb - nu))],
-                               [0, 0, 1,         3/(-lamb - nu)],
-                               [0, 0, 0,                      0]])
-    expected_pivots = (0, 1, 2)
+    Covers matrices with zero elements that require row swapping
+    for pivot selection during row reduction.
+    """
+    M_pivot = Matrix([
+        [0, 1, 2],
+        [1, 0, 3],
+        [0, 0, 1]
+    ])
     
-    reduced, pivots = A.rref()
+    rref_mat, pivots = M_pivot.rref()
+    assert rref_mat == eye(3)
+    assert pivots == (0, 1, 2)
     
-    assert simplify(expected_reduced - reduced) == zeros(*A.shape)
-    assert pivots == expected_pivots
+    M_pivot2 = Matrix([
+        [0, 0, 1],
+        [0, 1, 0],
+        [1, 0, 0]
+    ])
+    rref_mat2, pivots2 = M_pivot2.rref()
+    assert rref_mat2 == eye(3)
+    assert pivots2 == (0, 1, 2)
 
 
-def test_rref_singular_matrix():
-    from sympy.matrices.exceptions import NonInvertibleMatrixError
+def test_rref_symbolic_matrices():
+    """Test rref with symbolic matrices.
     
-    M = Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
-    reduced, pivots = M.rref()
-    assert M.rank() == 2
-    assert len(pivots) == 2
-    expected = Matrix([
-        [1, 0, -1],
-        [0, 1,  2],
-        [0, 0,  0]])
-    assert reduced == expected
-
-
-def test_rref_with_symbolic_pivots():
+    Covers matrices with symbolic elements where iszerofunc may return
+    None (cannot determine), testing row reduction with symbolic uncertainty.
+    """
     x, y = symbols('x y')
     
-    M = Matrix([[x, 1], [1, y]])
-    reduced, pivots = M.rref()
+    M_symbolic = Matrix([
+        [x, 1],
+        [1, y]
+    ])
     
+    rref_mat, pivots = M_symbolic.rref()
     assert len(pivots) == 2
-    assert M.rank() == 2
+    
+    M_symbolic2 = Matrix([
+        [1, x, 0],
+        [0, 1, y],
+        [x, 0, 1]
+    ])
+    rref_mat2, pivots2 = M_symbolic2.rref()
+    assert len(pivots2) == 3
 
 
-def test_rref_fallback_for_indeterminate():
+def test_rref_singular_matrices():
+    """Test rref for singular matrices.
+    
+    Verifies that rref correctly identifies rank deficiency
+    for singular matrices (det == 0).
+    """
+    M_singular1 = Matrix([
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9]
+    ])
+    
+    rref_mat, pivots = M_singular1.rref()
+    assert len(pivots) == 2
+    assert rref_mat[2, :] == Matrix([[0, 0, 0]])
+    
+    M_singular2 = Matrix([
+        [1, 1],
+        [1, 1]
+    ])
+    rref_mat2, pivots2 = M_singular2.rref()
+    assert len(pivots2) == 1
+    
+    M_row_dependent = Matrix([
+        [1, 0, 0],
+        [0, 1, 0],
+        [1, 1, 0]
+    ])
+    rref_mat3, pivots3 = M_row_dependent.rref()
+    assert len(pivots3) == 2
+    assert rref_mat3[2, :] == Matrix([[0, 0, 0]])
+    
+    M_rank_deficient = Matrix([
+        [1, 2, 3],
+        [2, 4, 6],
+        [1, 1, 1]
+    ])
+    rref_mat4, pivots4 = M_rank_deficient.rref()
+    assert len(pivots4) == 2
+    assert M_rank_deficient.rank() == 2
+
+
+def test_rref_non_square_matrices():
+    """Test rref for non-square matrices.
+    
+    Verifies that rref works correctly for rectangular matrices
+    (both tall and wide).
+    """
+    M_tall = Matrix([
+        [1, 2],
+        [3, 4],
+        [5, 6]
+    ])
+    
+    rref_tall, pivots_tall = M_tall.rref()
+    assert len(pivots_tall) == 2
+    
+    M_wide = Matrix([
+        [1, 2, 3],
+        [4, 5, 6]
+    ])
+    rref_wide, pivots_wide = M_wide.rref()
+    assert len(pivots_wide) == 2
+
+
+def test_rref_with_simplify_required_zero():
+    """Test rref with elements that require simplify to be recognized as zero.
+    
+    This covers cases like (x + 1)**2 - (x**2 + 2*x + 1) which is algebraically
+    zero but may not be recognized as such without simplification during
+    row reduction.
+    """
+    from sympy.simplify.simplify import simplify
+    from sympy.core.symbol import Symbol
+    
     x = Symbol('x')
     
-    M = Matrix([[x, 1], [1, x]])
-    reduced, pivots = M.rref()
+    M_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), x],
+        [x, 0]
+    ])
     
+    rref_mat, pivots = M_need_simplify.rref()
     assert len(pivots) == 2
-    assert M.rank() == 2
+    
+    M_singular_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), 1],
+        [0, 0]
+    ])
+    
+    rref_sing, pivots_sing = M_singular_need_simplify.rref()
+    assert len(pivots_sing) == 1

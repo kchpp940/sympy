@@ -8,7 +8,7 @@ from sympy.core.sympify import sympify
 from sympy.simplify.simplify import simplify
 from sympy.matrices.exceptions import (ShapeError, NonSquareMatrixError)
 from sympy.matrices import (
-    ImmutableMatrix, Matrix, eye, ones, ImmutableDenseMatrix, dotprodsimp)
+    ImmutableMatrix, Matrix, eye, ones, zeros, ImmutableDenseMatrix, dotprodsimp)
 from sympy.matrices.determinant import _det_laplace
 from sympy.testing.pytest import raises
 from sympy.matrices.exceptions import NonInvertibleMatrixError
@@ -614,3 +614,94 @@ def test_solve():
     raises(ValueError, lambda: A.solve(b)) #no solution
     b = Matrix([[ 4], [8]])
     raises(ValueError, lambda: A.solve(b)) #infinite solution
+
+
+def test_solve_methods_consistency():
+    """Test consistency between solve(method='GJ') and LUsolve.
+    
+    Verifies that both methods produce equivalent results for invertible matrices,
+    and raise consistent exceptions for singular/non-square matrices.
+    """
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    
+    M_numerical_pivot = Matrix([
+        [0, 1, 2],
+        [1, 0, 3],
+        [0, 0, 1]
+    ])
+    rhs = Matrix([1, 2, 3])
+    
+    sol_gj = M_numerical_pivot.solve(rhs, method='GJ')
+    sol_lu = M_numerical_pivot.LUsolve(rhs)
+    assert simplify(sol_gj - sol_lu) == zeros(3, 1)
+    
+    x, y = symbols('x y')
+    M_symbolic = Matrix([
+        [x, 1],
+        [1, y]
+    ])
+    rhs_symbolic = Matrix([1, 2])
+    
+    sol_gj_sym = M_symbolic.solve(rhs_symbolic, method='GJ')
+    sol_lu_sym = M_symbolic.LUsolve(rhs_symbolic)
+    assert simplify(sol_gj_sym - sol_lu_sym) == zeros(2, 1)
+    
+    M_singular = Matrix([
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9]
+    ])
+    raises(NonInvertibleMatrixError, lambda: M_singular.solve(rhs, method='GJ'))
+    raises(NonInvertibleMatrixError, lambda: M_singular.LUsolve(rhs))
+    
+    M_wide = Matrix([
+        [1, 2, 3],
+        [4, 5, 6]
+    ])
+    raises(NotImplementedError, lambda: M_wide.LUsolve(Matrix([1, 2])))
+
+
+def test_matrix_simplify_required_zero():
+    """Test matrices where elements require simplify to be recognized as zero.
+    
+    This covers cases like (x + 1)**2 - (x**2 + 2*x + 1) which is algebraically
+    zero but may not be recognized as such without simplification.
+    """
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    from sympy.simplify.simplify import simplify
+    
+    x = Symbol('x')
+    
+    M_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), x],
+        [x, 0]
+    ])
+    
+    det_val = M_need_simplify.det()
+    assert simplify(det_val) == -x**2
+    
+    rref_mat, pivots = M_need_simplify.rref()
+    assert len(pivots) == 2
+    
+    inv_ge = M_need_simplify.inv(method='GE')
+    inv_lu = M_need_simplify.inv(method='LU')
+    assert simplify(inv_ge - inv_lu) == zeros(2)
+    assert simplify(M_need_simplify * inv_ge - eye(2)) == zeros(2)
+    
+    rhs = Matrix([1, 1])
+    sol_gj = M_need_simplify.solve(rhs, method='GJ')
+    sol_lu = M_need_simplify.LUsolve(rhs)
+    assert simplify(sol_gj - sol_lu) == zeros(2, 1)
+    
+    M_singular_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), 1],
+        [0, 0]
+    ])
+    
+    assert simplify(M_singular_need_simplify.det()) == 0
+    
+    rref_sing, pivots_sing = M_singular_need_simplify.rref()
+    assert len(pivots_sing) == 1
+    
+    raises(NonInvertibleMatrixError, lambda: M_singular_need_simplify.inv(method='GE'))
+    raises(NonInvertibleMatrixError, lambda: M_singular_need_simplify.inv(method='LU'))

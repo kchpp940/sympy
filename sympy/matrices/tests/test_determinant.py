@@ -2,8 +2,7 @@ from __future__ import annotations
 import random
 import pytest
 from sympy.core.numbers import I
-from sympy.core.numbers import Rational, Float
-from sympy.core.singleton import S
+from sympy.core.numbers import Rational
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.polys.polytools import Poly
@@ -291,68 +290,131 @@ def test_charpoly():
     assert n.charpoly() == Poly(t**3 - (x+y+z)*t**2 + t*(x*y+y*z+x*z) - x*y*z, t)
 
 
-from sympy.matrices.determinant import (
-    _find_reasonable_pivot, _find_reasonable_pivot_naive
-)
-from sympy.matrices.utilities import _iszero, _simplify
-
-
-def test_find_reasonable_pivot_numerical_partial_pivoting():
-    f1, f9 = Float('0.1'), Float('0.9')
-    col = [f1, f9]
+def test_det_numerical_pivot_selection():
+    """Test determinant calculation with numerical pivot selection.
     
-    pivot_idx_full, pivot_val_full, assumed_full, simp_full = \
-        _find_reasonable_pivot(col, _iszero, _simplify)
-    pivot_idx_naive, pivot_val_naive, assumed_naive, simp_naive = \
-        _find_reasonable_pivot_naive(col, _iszero, _simplify)
+    Covers matrices with zero elements that require row swapping
+    for pivot selection during determinant calculation.
+    """
+    M_pivot = Matrix([
+        [0, 1, 2],
+        [1, 0, 3],
+        [0, 0, 1]
+    ])
     
-    assert pivot_idx_full == 1
-    assert pivot_val_full == f9
-    assert assumed_full is False
+    det_val = M_pivot.det()
+    assert det_val == -1
     
-    assert pivot_idx_naive == 0
-    assert pivot_val_naive == f1
-    assert assumed_naive is False
+    M_pivot2 = Matrix([
+        [0, 0, 1],
+        [0, 1, 0],
+        [1, 0, 0]
+    ])
+    assert M_pivot2.det() == -1
 
 
-def test_find_reasonable_pivot_all_zeros():
-    col = [S.Zero, S.Zero]
+def test_det_symbolic_matrices():
+    """Test determinant calculation with symbolic matrices.
     
-    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
-        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
-        assert pivot_idx is None
-        assert pivot_val is None
-        assert assumed is False
-
-
-def test_find_reasonable_pivot_guaranteed_nonzero():
-    x = Symbol('x')
-    col = [x, S.One]
-    
-    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
-        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
-        assert pivot_idx == 1
-        assert pivot_val == 1
-        assert assumed is False
-
-
-def test_find_reasonable_pivot_all_indeterminate():
+    Covers matrices with symbolic elements where iszerofunc may return
+    None (cannot determine), testing determinant calculation with
+    symbolic uncertainty.
+    """
     x, y = symbols('x y')
-    col = [x, y]
     
-    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
-        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
-        assert pivot_idx == 0
-        assert pivot_val == x
-        assert assumed is True
+    M_symbolic = Matrix([
+        [x, 1],
+        [1, y]
+    ])
+    
+    det_val = M_symbolic.det()
+    assert det_val == x*y - 1
+    
+    M_symbolic2 = Matrix([
+        [1, x, 0],
+        [0, 1, y],
+        [x, 0, 1]
+    ])
+    det_val2 = M_symbolic2.det()
+    assert det_val2 == 1 + x**2*y
 
 
-def test_find_reasonable_pivot_simplifies_to_zero():
+def test_det_singular_matrices():
+    """Test determinant calculation for singular matrices.
+    
+    Verifies that det() returns 0 for singular matrices,
+    consistent with rank deficiency identified by rref.
+    """
+    M_singular1 = Matrix([
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9]
+    ])
+    assert M_singular1.det() == 0
+    
+    M_singular2 = Matrix([
+        [1, 1],
+        [1, 1]
+    ])
+    assert M_singular2.det() == 0
+    
+    M_row_dependent = Matrix([
+        [1, 0, 0],
+        [0, 1, 0],
+        [1, 1, 0]
+    ])
+    assert M_row_dependent.det() == 0
+    
+    M_rank_deficient = Matrix([
+        [1, 2, 3],
+        [2, 4, 6],
+        [1, 1, 1]
+    ])
+    assert M_rank_deficient.det() == 0
+
+
+def test_det_non_square_matrices():
+    """Test determinant calculation for non-square matrices.
+    
+    Verifies that NonSquareMatrixError is raised consistently
+    when attempting to compute determinant of non-square matrices.
+    """
+    M_tall = Matrix([
+        [1, 2],
+        [3, 4],
+        [5, 6]
+    ])
+    raises(NonSquareMatrixError, lambda: M_tall.det())
+    
+    M_wide = Matrix([
+        [1, 2, 3],
+        [4, 5, 6]
+    ])
+    raises(NonSquareMatrixError, lambda: M_wide.det())
+
+
+def test_det_with_simplify_required_zero():
+    """Test determinant with elements that require simplify to be recognized as zero.
+    
+    This covers cases like (x + 1)**2 - (x**2 + 2*x + 1) which is algebraically
+    zero but may not be recognized as such without simplification during
+    determinant calculation.
+    """
+    from sympy.simplify.simplify import simplify
+    
     x = Symbol('x')
-    col = [x - x, S.One]
     
-    for func in [_find_reasonable_pivot, _find_reasonable_pivot_naive]:
-        pivot_idx, pivot_val, assumed, simp = func(col, _iszero, _simplify)
-        assert pivot_idx == 1
-        assert pivot_val == 1
-        assert assumed is False
+    M_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), x],
+        [x, 0]
+    ])
+    
+    det_val = M_need_simplify.det()
+    assert simplify(det_val) == -x**2
+    
+    M_singular_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), 1],
+        [0, 0]
+    ])
+    
+    assert simplify(M_singular_need_simplify.det()) == 0

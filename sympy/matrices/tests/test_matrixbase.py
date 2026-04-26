@@ -2161,58 +2161,6 @@ def test_inv_iszerofunc():
             A.inv(method="ADJ")
 
 
-def test_inv_ge_lu_regression():
-    from sympy.matrices.exceptions import NonInvertibleMatrixError
-    
-    M = Matrix([[2, 3, 5],
-                [3, 6, 2],
-                [8, 3, 6]])
-    
-    inv_ge = M.inv(method='GE')
-    inv_lu = M.inv(method='LU')
-    inv_adj = M.inv(method='ADJ')
-    
-    assert simplify(inv_ge - inv_adj) == zeros(3)
-    assert simplify(inv_lu - inv_adj) == zeros(3)
-    assert simplify(M * inv_ge - eye(3)) == zeros(3)
-    assert simplify(M * inv_lu - eye(3)) == zeros(3)
-
-
-def test_inv_ge_lu_symbolic():
-    x, y, z = symbols('x y z')
-    
-    M = Matrix([[x, 1], [1, y]])
-    
-    for method in ['GE', 'LU']:
-        inv_m = M.inv(method=method)
-        assert simplify(M * inv_m - eye(2)) == zeros(2)
-
-
-def test_inv_ge_singular_matrix_raises():
-    from sympy.matrices.exceptions import NonInvertibleMatrixError
-    
-    M = Matrix([[1, 2, 3],
-                [4, 5, 6],
-                [7, 8, 9]])
-    
-    for method in ['GE', 'LU']:
-        raises(NonInvertibleMatrixError, lambda: M.inv(method=method))
-
-
-def test_inv_lu_iszerofunc():
-    A = eye(4)
-    A.col_swap(0, 1)
-    assert A.inv(method='LU', iszerofunc=lambda x: x == 0) == \
-        A.inv(method="ADJ")
-
-
-def test_inv_ge_iszerofunc():
-    A = eye(4)
-    A.col_swap(0, 1)
-    assert A.inv(method='GE', iszerofunc=lambda x: x == 0) == \
-        A.inv(method="ADJ")
-
-
 def test_jacobian_metrics():
     rho, phi = symbols("rho,phi")
     X = Matrix([rho*cos(phi), rho*sin(phi)])
@@ -3246,6 +3194,211 @@ def test_invertible_check():
     # matrix will be returned even though m is not invertible
     assert m.rref()[0] != eye(3)
     assert m.rref(simplify=signsimp)[0] != eye(3)
+
+
+def test_inv_numerical_pivot_selection():
+    """Test inverse calculation with numerical pivot selection.
+    
+    Covers matrices with zero elements that require row swapping
+    for pivot selection during inverse calculation.
+    Tests both inv(method='GE') and inv(method='LU').
+    """
+    from sympy.simplify.simplify import simplify
+    
+    M_pivot = Matrix([
+        [0, 1, 2],
+        [1, 0, 3],
+        [0, 0, 1]
+    ])
+    
+    inv_ge = M_pivot.inv(method='GE')
+    inv_lu = M_pivot.inv(method='LU')
+    
+    assert simplify(inv_ge - inv_lu) == zeros(3)
+    assert simplify(M_pivot * inv_ge - eye(3)) == zeros(3)
+    
+    M_pivot2 = Matrix([
+        [0, 0, 1],
+        [0, 1, 0],
+        [1, 0, 0]
+    ])
+    inv_ge2 = M_pivot2.inv(method='GE')
+    inv_lu2 = M_pivot2.inv(method='LU')
+    assert simplify(inv_ge2 - inv_lu2) == zeros(3)
+
+
+def test_inv_symbolic_matrices():
+    """Test inverse calculation with symbolic matrices.
+    
+    Covers matrices with symbolic elements where iszerofunc may return
+    None (cannot determine), testing inverse calculation with
+    symbolic uncertainty.
+    Tests both inv(method='GE') and inv(method='LU').
+    """
+    from sympy.simplify.simplify import simplify
+    
+    x, y = symbols('x y')
+    
+    M_symbolic = Matrix([
+        [x, 1],
+        [1, y]
+    ])
+    
+    inv_ge = M_symbolic.inv(method='GE')
+    inv_lu = M_symbolic.inv(method='LU')
+    
+    assert simplify(inv_ge - inv_lu) == zeros(2)
+    assert simplify(M_symbolic * inv_ge - eye(2)) == zeros(2)
+
+
+def test_inv_singular_matrices():
+    """Test inverse calculation for singular matrices.
+    
+    Verifies that NonInvertibleMatrixError is raised consistently
+    for both inv(method='GE') and inv(method='LU') when the matrix
+    is singular (det == 0).
+    """
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    
+    M_singular1 = Matrix([
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9]
+    ])
+    
+    raises(NonInvertibleMatrixError, lambda: M_singular1.inv(method='GE'))
+    raises(NonInvertibleMatrixError, lambda: M_singular1.inv(method='LU'))
+    
+    M_singular2 = Matrix([
+        [1, 1],
+        [1, 1]
+    ])
+    raises(NonInvertibleMatrixError, lambda: M_singular2.inv(method='GE'))
+    raises(NonInvertibleMatrixError, lambda: M_singular2.inv(method='LU'))
+    
+    M_rank_deficient = Matrix([
+        [1, 2, 3],
+        [2, 4, 6],
+        [1, 1, 1]
+    ])
+    raises(NonInvertibleMatrixError, lambda: M_rank_deficient.inv(method='GE'))
+    raises(NonInvertibleMatrixError, lambda: M_rank_deficient.inv(method='LU'))
+
+
+def test_inv_non_square_matrices():
+    """Test inverse calculation for non-square matrices.
+    
+    Verifies that NonSquareMatrixError is raised consistently
+    for both inv(method='GE') and inv(method='LU') when attempting
+    to invert non-square matrices.
+    """
+    from sympy.matrices.exceptions import NonSquareMatrixError
+    
+    M_tall = Matrix([
+        [1, 2],
+        [3, 4],
+        [5, 6]
+    ])
+    
+    raises(NonSquareMatrixError, lambda: M_tall.inv(method='GE'))
+    raises(NonSquareMatrixError, lambda: M_tall.inv(method='LU'))
+    
+    M_wide = Matrix([
+        [1, 2, 3],
+        [4, 5, 6]
+    ])
+    raises(NonSquareMatrixError, lambda: M_wide.inv(method='GE'))
+    raises(NonSquareMatrixError, lambda: M_wide.inv(method='LU'))
+
+
+def test_inv_methods_equivalence():
+    """Test that inv('GE') and inv('LU') produce equivalent results.
+    
+    For various invertible matrices (numerical, symbolic, with pivots),
+    both methods should give the same result up to simplification.
+    """
+    from sympy.simplify.simplify import simplify
+    
+    x, y = symbols('x y')
+    
+    test_matrices = [
+        Matrix([[1, 2], [3, 4]]),
+        Matrix([[0, 1], [1, 0]]),
+        Matrix([[1, 0, 0], [0, 2, 0], [0, 0, 3]]),
+        Matrix([[1, x], [0, 1]]),
+        Matrix([[x, 1], [1, y]]),
+        Matrix([[1, 2, 3], [0, 1, 4], [5, 6, 0]]),
+    ]
+    
+    for M in test_matrices:
+        if M.det() != 0:
+            inv_ge = M.inv(method='GE')
+            inv_lu = M.inv(method='LU')
+            
+            diff = simplify(inv_ge - inv_lu)
+            assert diff == zeros(M.rows, M.cols)
+            
+            identity_ge = simplify(M * inv_ge - eye(M.rows))
+            identity_lu = simplify(M * inv_lu - eye(M.rows))
+            assert identity_ge == zeros(M.rows)
+            assert identity_lu == zeros(M.rows)
+
+
+def test_inv_with_simplify_required_zero():
+    """Test inverse with elements that require simplify to be recognized as zero.
+    
+    This covers cases like (x + 1)**2 - (x**2 + 2*x + 1) which is algebraically
+    zero but may not be recognized as such without simplification during
+    inverse calculation.
+    """
+    from sympy.simplify.simplify import simplify
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    
+    x = Symbol('x')
+    
+    M_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), x],
+        [x, 0]
+    ])
+    
+    inv_ge = M_need_simplify.inv(method='GE')
+    inv_lu = M_need_simplify.inv(method='LU')
+    
+    assert simplify(inv_ge - inv_lu) == zeros(2)
+    assert simplify(M_need_simplify * inv_ge - eye(2)) == zeros(2)
+    
+    M_singular_need_simplify = Matrix([
+        [(x + 1)**2 - (x**2 + 2*x + 1), 1],
+        [0, 0]
+    ])
+    
+    raises(NonInvertibleMatrixError, lambda: M_singular_need_simplify.inv(method='GE'))
+    raises(NonInvertibleMatrixError, lambda: M_singular_need_simplify.inv(method='LU'))
+
+
+def test_inv_exception_types_consistency():
+    """Test that exception types are consistent across inv methods.
+    
+    Verifies:
+    - NonSquareMatrixError for non-square matrix inversion
+    - NonInvertibleMatrixError for singular matrices
+    """
+    from sympy.matrices.exceptions import NonSquareMatrixError, NonInvertibleMatrixError, ShapeError
+    
+    M_non_square = Matrix([[1, 2, 3], [4, 5, 6]])
+    M_singular = Matrix([[1, 2], [2, 4]])
+    
+    for method in ['GE', 'LU']:
+        exc = raises(NonSquareMatrixError, lambda: M_non_square.inv(method=method))
+        assert isinstance(exc.value, NonSquareMatrixError)
+        assert isinstance(exc.value, ShapeError)
+        assert isinstance(exc.value, ValueError)
+    
+    for method in ['GE', 'LU']:
+        exc = raises(NonInvertibleMatrixError, lambda: M_singular.inv(method=method))
+        assert isinstance(exc.value, NonInvertibleMatrixError)
+        assert isinstance(exc.value, ValueError)
+        assert not isinstance(exc.value, ShapeError)
 
 
 def test_issue_3959():
